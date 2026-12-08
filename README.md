@@ -1,59 +1,58 @@
-# WebHotelBoutique
+web-hotel-boutique
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.24.
+Frontend de AndesStay / Hotel Boutique (DSY1107). Aplicación web en Angular 21 donde los clientes consultan habitaciones y gestionan sus reservas, y los administradores gestionan reservas, ocupación y la topología de RabbitMQ.
 
-## Development server
+El login se hace con Amazon Cognito (IDaaS) usando OAuth 2.0 / OpenID Connect con Authorization Code + PKCE, y el JWT obtenido se envía en cada llamada al backend a través de API Gateway.
 
-To start a local development server, run:
+Stack
+Angular 21 (standalone components, rutas con carga perezosa, signals)
+oidc-client-ts para el flujo OIDC con Cognito
+Chart.js para el panel de administración
+Despliegue: Cloudflare Workers
+Autenticación
+El usuario pulsa Iniciar sesión y se le redirige al Hosted UI de Cognito (Authorization Code + PKCE).
+Cognito vuelve a /auth/callback con un código; oidc-client-ts lo canjea por los tokens (ID token y access token).
+auth-interceptor agrega Authorization: Bearer <JWT> a cada petición HTTP.
+API Gateway valida el JWT (issuer, audience y expiración) antes de enviar la petición al BFF, que lo valida de nuevo.
 
-```bash
-ng serve
-```
+Roles: el grupo de Cognito ADMIN da acceso al panel de administración (adminGuard); un usuario sin grupo es cliente.
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Vistas
+Ruta	Acceso	Descripción
+/	Público	Inicio y habitaciones disponibles
+/login, /auth/callback	Público	Inicio de sesión con Cognito
+/reservations/new	Autenticado	Crear una reserva (calendario de disponibilidad)
+/my-reservations	Autenticado	Reservas del usuario
+/reservations	ADMIN	Listado de reservas, check-in, check-out y cancelación
+/admin	ADMIN	Panel de administración
+/admin/rooms	ADMIN	Estado de ocupación de las habitaciones
+/admin/rabbitmq	ADMIN	Administración de colas, exchanges y bindings de RabbitMQ
+Estructura
+src/app/
+  core/       auth (servicio, guards, interceptor, callback) y usuarios
+  features/   home, auth/login, reservations, admin (dashboard, rooms-status, rabbitmq)
+  layout/     header, footer y layout principal
+  shared/     utilidades compartidas
+Configuración
 
-## Code scaffolding
+El archivo src/environments/environment.ts no se versiona. Copiar el ejemplo y completar los valores:
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+bash
+cp src/environments/environment.example.ts src/environments/environment.ts
+Campo	Uso
+cognito.region, cognito.userPoolId	User Pool de Cognito
+cognito.clientId	App client de Cognito (flujo Authorization Code)
+cognito.domain	Dominio del Hosted UI de Cognito
+bffApiUrl	En desarrollo, el BFF (http://localhost:8080). En la nube, la URL de API Gateway
 
-```bash
-ng generate component component-name
-```
+El App client de Cognito debe tener registrados como callback URL <origen>/auth/callback y como sign-out URL <origen>/, tanto para http://localhost:4200 como para la URL desplegada.
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Ejecutar y compilar
 
-```bash
-ng generate --help
-```
+Requiere Node.js y npm.
 
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+bash
+npm ci
+npm start        # servidor de desarrollo en http://localhost:4200
+npm run build    # build de producción en dist/web-hotel-boutique
+npm test         # pruebas unitarias (Vitest)
